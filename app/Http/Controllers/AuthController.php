@@ -3,20 +3,16 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use Illuminate\Http\Request;
+use App\Http\Requests\LoginRequest;
+use App\Http\Requests\RegisterRequest;
+use App\Http\Requests\AdminLoginRequest;
 use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
 {
-    public function register(Request $request)
+    public function register(RegisterRequest $request)
     {
-        $validated = $request->validate([
-            'first_name' => 'required|string|max:255',
-            'last_name' => 'required|string|max:255',
-            'email' => 'required|email|unique:users,email',
-            'phone' => 'required|string|max:20',
-            'password' => 'required|string|min:8|confirmed',
-        ]);
+        $validated = $request->validated();
 
         $user = User::create([
             'first_name' => $validated['first_name'],
@@ -32,18 +28,15 @@ class AuthController extends Controller
         ], 201);
     }
 
-    public function login(Request $request)
+    public function login(LoginRequest $request)
     {
-        $credentials = $request->validate([
-            'email' => 'required|email',
-            'password' => 'required|string',
-        ]);
+        $credentials = $request->validated();
 
         $user = User::where('email', $credentials['email'])->first();
 
         if (!$user || !Hash::check($credentials['password'], $user->password)) {
             return response()->json([
-                'message' => 'Invalid credentials'
+                'message' => 'Invalid credentials',
             ], 401);
         }
 
@@ -56,33 +49,30 @@ class AuthController extends Controller
         ]);
     }
 
-    public function adminLogin(Request $request)
-    {
-        $credentials = $request->validate([
-            'email' => 'required|email',
-            'password' => 'required|string',
-        ]);
+    public function adminLogin(AdminLoginRequest $request)
+{
+    $credentials = $request->validated();
 
-        $user = User::where('email', $credentials['email'])->first();
+    $user = User::where('email', $credentials['email'])->first();
 
-        if (!$user || !Hash::check($credentials['password'], $user->password)) {
-            return response()->json([
-                'message' => 'Invalid credentials'
-            ], 401);
-        }
-
-        if (!$user->is_admin) {
-            return response()->json([
-                'message' => 'Unauthorized'
-            ], 403);
-        }
-
-        $token = $user->createToken('admin-token')->plainTextToken;
-
+    if (!$user || !Hash::check($credentials['password'], $user->password)) {
         return response()->json([
-            'message' => 'Admin login successful',
-            'user' => $user,
-            'token' => $token,
-        ]);
+            'message' => 'Invalid credentials',
+        ], 401);
     }
+
+    if (!$user->is_admin) {
+        return response()->json([
+            'message' => 'Unauthorized',
+        ], 403);
+    }
+
+    $token = $user->createToken('admin-token')->plainTextToken;
+
+    return response()->json([
+        'message' => 'Admin login successful',
+        'user' => $user,
+        'token' => $token,
+    ]);
+}
 }
