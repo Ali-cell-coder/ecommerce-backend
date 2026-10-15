@@ -4,14 +4,28 @@ use Illuminate\Support\Facades\Route;
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\ProductController;
 use App\Http\Controllers\Admin\DashboardController;
-use App\Http\Controllers\Website\ProductController as WebsiteProductController;
 
-Route::apiResource('products', ProductController::class);
+// Authentication Routes
 Route::post('/register', [AuthController::class, 'register']);
 Route::post('/login', [AuthController::class, 'login']);
 Route::post('/admin/login', [AuthController::class, 'adminLogin']);
-Route::middleware(['auth:sanctum', 'admin'])->get(
-    '/admin/dashboard',
-    [DashboardController::class, 'index']
-);
-Route::get('/website/products', [WebsiteProductController::class, 'index']);
+
+// Public Product Routes
+Route::get('/products', [ProductController::class, 'index']);
+Route::get('/products/{product}', [ProductController::class, 'show']);
+
+// Admin-only Product Management
+Route::middleware(['auth:sanctum', 'admin'])->group(function () {
+    Route::post('/products', [ProductController::class, 'store']);
+    Route::put('/products/{product}', [ProductController::class, 'update']);
+    Route::patch('/products/{product}', [ProductController::class, 'update']);
+    Route::delete('/products/{product}', [ProductController::class, 'destroy']);
+
+    // Admin Dashboard
+    Route::get('/admin/dashboard', [DashboardController::class, 'index']);
+});
+Route::get('/test-json', function () {
+    return response()->json([
+        'message' => 'API çalışıyor',
+    ]);
+});
