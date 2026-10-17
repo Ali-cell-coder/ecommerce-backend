@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 class User extends Authenticatable
 {
     use HasApiTokens;
@@ -33,8 +34,13 @@ class User extends Authenticatable
         ];
     }
 
-    public function addresses()
-    {
-        return $this->hasMany(Address::class);
-    }
+   public function addresses()
+{
+    return $this->hasMany(Address::class);
+}
+
+public function cart(): HasOne
+{
+    return $this->hasOne(Cart::class);
+}
 }

@@ -14,11 +14,13 @@ class Product extends Model
         'tax_rate',
         'thumbnail',
         'gallery',
+        'stock',
     ];
 
     protected $casts = [
         'price' => 'decimal:2',
         'tax_rate' => 'decimal:2',
         'gallery' => 'array',
+        'stock' => 'integer',
     ];
 }
