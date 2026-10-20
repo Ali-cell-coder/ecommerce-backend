@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\CartResource;
 use App\Models\Cart;
 use App\Models\Product;
 use Illuminate\Http\Request;
@@ -12,9 +13,9 @@ class CartController extends Controller
 {
     public function index(Request $request)
     {
-        $cart = $request->user()->cart()->first();
+        $cart = $this->resolveCart($request);
 
-        if (!$cart) {
+        if (! $cart) {
             return response()->json([
                 'items' => [],
                 'total' => 0,
@@ -23,21 +24,7 @@ class CartController extends Controller
 
         $cart->load('items.product');
 
-        $items = $cart->items->map(function ($item) {
-            return [
-                'id' => $item->id,
-                'product_id' => $item->product_id,
-                'name' => $item->product->name,
-                'price' => $item->product->price,
-                'quantity' => $item->quantity,
-                'subtotal' => (float) $item->product->price * $item->quantity,
-            ];
-        });
-
-        return response()->json([
-            'items' => $items,
-            'total' => $items->sum('subtotal'),
-        ]);
+        return new CartResource($cart);
     }
 
     public function store(Request $request)
@@ -45,6 +32,7 @@ class CartController extends Controller
         $validated = $request->validate([
             'product_id' => ['required', 'integer', 'exists:products,id'],
             'quantity' => ['sometimes', 'integer', 'min:1'],
+            'cart_id' => ['sometimes', 'integer', 'exists:carts,id'],
         ]);
 
         $quantity = $validated['quantity'] ?? 1;
@@ -54,9 +42,7 @@ class CartController extends Controller
                 ->lockForUpdate()
                 ->firstOrFail();
 
-            $cart = Cart::firstOrCreate([
-                'user_id' => $request->user()->id,
-            ]);
+            $cart = $this->resolveCart($request, create: true);
 
             $item = $cart->items()
                 ->where('product_id', $product->id)
@@ -85,6 +71,7 @@ class CartController extends Controller
 
             return response()->json([
                 'message' => 'Ürün sepete eklendi.',
+                'cart_id' => $cart->id,
                 'item' => [
                     'id' => $item->id,
                     'product_id' => $product->id,
@@ -93,16 +80,17 @@ class CartController extends Controller
             ], 201);
         });
     }
-    
+
     public function update(Request $request, int $id)
     {
         $validated = $request->validate([
             'quantity' => ['required', 'integer', 'min:1'],
+            'cart_id' => ['sometimes', 'integer', 'exists:carts,id'],
         ]);
 
-        $cart = $request->user()->cart()->first();
+        $cart = $this->resolveCart($request);
 
-        if (!$cart) {
+        if (! $cart) {
             return response()->json([
                 'message' => 'Sepet bulunamadı.',
             ], 404);
@@ -113,7 +101,7 @@ class CartController extends Controller
                 ->whereKey($id)
                 ->first();
 
-            if (!$item) {
+            if (! $item) {
                 return response()->json([
                     'message' => 'Sepet ürünü bulunamadı.',
                 ], 404);
@@ -144,9 +132,13 @@ class CartController extends Controller
 
     public function destroy(Request $request, int $id)
     {
-        $cart = $request->user()->cart()->first();
+        $request->validate([
+            'cart_id' => ['sometimes', 'integer', 'exists:carts,id'],
+        ]);
 
-        if (!$cart) {
+        $cart = $this->resolveCart($request);
+
+        if (! $cart) {
             return response()->json([
                 'message' => 'Sepet bulunamadı.',
             ], 404);
@@ -156,7 +148,7 @@ class CartController extends Controller
             ->whereKey($id)
             ->first();
 
-        if (!$item) {
+        if (! $item) {
             return response()->json([
                 'message' => 'Sepet ürünü bulunamadı.',
             ], 404);
@@ -169,5 +161,56 @@ class CartController extends Controller
         ]);
     }
 
-}
+    private function resolveCart(Request $request, bool $create = false): ?Cart
+    {
+        $user = $request->user('sanctum');
 
+        if ($user) {
+            $cart = Cart::query()
+                ->where('user_id', $user->id)
+                ->first();
+
+            if ($cart) {
+                return $cart;
+            }
+
+            if ($create) {
+                return Cart::query()->firstOrCreate([
+                    'user_id' => $user->id,
+                ]);
+            }
+
+            return null;
+        }
+
+        $cartId = $request->input('cart_id');
+
+        if ($cartId !== null && $cartId !== '') {
+            $cart = Cart::query()
+                ->when($create, fn ($query) => $query->lockForUpdate())
+                ->find($cartId);
+
+            if (! $cart) {
+                abort(response()->json([
+                    'message' => 'Sepet bulunamadı.',
+                ], 404));
+            }
+
+            if (! $cart->isGuest()) {
+                abort(response()->json([
+                    'message' => 'Unauthorized',
+                ], 403));
+            }
+
+            return $cart;
+        }
+
+        if ($create) {
+            return Cart::create([
+                'user_id' => null,
+            ]);
+        }
+
+        return null;
+    }
+}

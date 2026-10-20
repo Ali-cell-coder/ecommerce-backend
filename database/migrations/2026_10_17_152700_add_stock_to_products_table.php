@@ -9,7 +9,7 @@ return new class extends Migration
     public function up(): void
     {
         Schema::table('products', function (Blueprint $table) {
-            $table->unsignedInteger('stock')->default(0);
+            $table->unsignedInteger('stock')->default(9999);
         });
     }
 

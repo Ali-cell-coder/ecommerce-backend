@@ -16,7 +16,7 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::prefix('api/website')
                 ->group(base_path('routes/website.php'));
 
-            Route::prefix('api/admin')
+            Route::prefix('api')
                 ->middleware(['api'])
                 ->group(base_path('routes/admin.php'));
         },

@@ -2,10 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Cart;
 use App\Models\User;
 use App\Http\Requests\LoginRequest;
 use App\Http\Requests\RegisterRequest;
 use App\Http\Requests\AdminLoginRequest;
+use Illuminate\Auth\Access\AuthorizationException;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 
 class AuthController extends Controller
@@ -38,6 +42,28 @@ class AuthController extends Controller
             return response()->json([
                 'message' => 'Invalid credentials',
             ], 401);
+        }
+
+        $cartId = $credentials['cart_id'] ?? $request->input('cart_id');
+
+        if ($cartId !== null && $cartId !== '') {
+            try {
+                DB::transaction(function () use ($user, $cartId) {
+                    $cart = Cart::query()
+                        ->whereKey($cartId)
+                        ->whereNull('user_id')
+                        ->lockForUpdate()
+                        ->firstOrFail();
+
+                    $cart->claimFor($user);
+                });
+            } catch (AuthorizationException|ModelNotFoundException) {
+                return response()->json([
+                    'message' => 'Unauthorized',
+                ], 403);
+            }
+
+            $user->unsetRelation('cart');
         }
 
         $token = $user->createToken('auth-token')->plainTextToken;

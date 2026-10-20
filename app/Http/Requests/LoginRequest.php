@@ -16,6 +16,18 @@ class LoginRequest extends FormRequest
         return [
             'email' => 'required|email',
             'password' => 'required|string',
+            'cart_id' => ['nullable', 'integer', 'exists:carts,id'],
         ];
+    }
+
+    protected function prepareForValidation(): void
+    {
+        $cartId = $this->input('cart_id', $this->input('cartId'));
+
+        if ($cartId !== null && $cartId !== '') {
+            $this->merge([
+                'cart_id' => (int) $cartId,
+            ]);
+        }
     }
 }
